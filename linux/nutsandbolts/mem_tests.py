@@ -315,11 +315,13 @@ def bandwidth(ctx):
         t = time.perf_counter()
         _parallel(ctx, step, 3, fn, label, order)
         return time.perf_counter() - t
-    tw = timed(0, lambda i: _libc.memset(Arena.addr + i * CH, i & 0xFF, CH), "write")
-    tr = timed(1, lambda i: _libc.memcmp(Arena.addr + i * CH, Arena.addr + ((i + half) % n) * CH, CH), "read", list(range(half)))
+    # every chunk gets the same byte, so memcmp of two chunks must read both in full (no early exit)
+    tw = timed(0, lambda i: _libc.memset(Arena.addr + i * CH, 0x5A, CH), "write")
+    tr = timed(1, lambda i: _libc.memcmp(Arena.addr + i * CH, Arena.addr + (i + half) * CH, CH), "read", list(range(half)))
     tc = timed(2, lambda i: _libc.memmove(Arena.addr + (i + half) * CH, Arena.addr + i * CH, CH), "copy", list(range(half)))
-    r = TestResult(INFO, "Read {:.1f} GB/s, write {:.1f} GB/s, copy {:.1f} GB/s.".format(gb / tr, gb / tw, (gb / 2) / tc))
-    r.d("Read:  {:.1f} GB/s", gb / tr)
+    gb_read = 2 * half * CH / 1e9
+    r = TestResult(INFO, "Read {:.1f} GB/s, write {:.1f} GB/s, copy {:.1f} GB/s.".format(gb_read / tr, gb / tw, (gb / 2) / tc))
+    r.d("Read:  {:.1f} GB/s", gb_read / tr)
     r.d("Write: {:.1f} GB/s", gb / tw)
     r.d("Copy:  {:.1f} GB/s (bytes copied per second)", (gb / 2) / tc)
     r.d("Test block: {}, {} threads", fmt_bytes(Arena.size, True), THREADS)

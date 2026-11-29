@@ -28,6 +28,9 @@ jobs:
         working-directory: linux
         run: sudo env PYTHONPATH="$PWD" xvfb-run -a -s "-screen 0 1400x900x24" python3 -m nutsandbolts --gui-smoke ../artifacts/screens-root
 
+      - name: Hand artifacts folder back to the runner user
+        run: sudo chown -R "$(id -u):$(id -g)" artifacts
+
       - name: GUI smoke test (normal user)
         working-directory: linux
         run: PYTHONPATH="$PWD" xvfb-run -a -s "-screen 0 1400x900x24" python3 -m nutsandbolts --gui-smoke ../artifacts/screens-user
