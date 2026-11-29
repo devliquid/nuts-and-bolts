@@ -1,0 +1,56 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  linux:
+    name: Linux edition - self-test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install runtime tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y python3-tk smartmontools nvme-cli hdparm dmidecode xvfb imagemagick fonts-dejavu
+
+      - name: Byte-compile
+        run: python3 -m compileall -q linux/nutsandbolts
+
+      - name: Non-destructive self-test (root)
+        working-directory: linux
+        run: sudo env PYTHONPATH="$PWD" python3 -m nutsandbolts --selftest ../artifacts/selftest --quick
+
+      - name: GUI smoke test (root)
+        working-directory: linux
+        run: sudo env PYTHONPATH="$PWD" xvfb-run -a -s "-screen 0 1400x900x24" python3 -m nutsandbolts --gui-smoke ../artifacts/screens-root
+
+      - name: GUI smoke test (normal user)
+        working-directory: linux
+        run: PYTHONPATH="$PWD" xvfb-run -a -s "-screen 0 1400x900x24" python3 -m nutsandbolts --gui-smoke ../artifacts/screens-user
+
+      - name: Upload reports and screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-selftest
+          path: artifacts/
+
+  windows:
+    name: Windows edition - build
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build NutsAndBolts.exe
+        shell: powershell
+        run: .\windows\build.ps1
+
+      - name: Upload executable
+        uses: actions/upload-artifact@v4
+        with:
+          name: NutsAndBolts-windows
+          path: NutsAndBolts.exe

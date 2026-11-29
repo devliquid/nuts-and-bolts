@@ -1,0 +1,14 @@
+# build outputs
+NutsAndBolts.exe
+windows/src/app.ico
+
+# python
+__pycache__/
+*.pyc
+
+# local test output
+artifacts/
+selftest/
+screens*/
+*.pdf
+NutsBolts_Report_*

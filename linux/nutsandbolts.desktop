@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Nuts & Bolts
+GenericName=Hardware Diagnostics
+Comment=Test and repair CPU, memory and drives
+Exec=@DEST@/nutsandbolts.sh
+Icon=@DEST@/nutsandbolts/icon.png
+Terminal=false
+Categories=System;Utility;Monitor;
+Keywords=hardware;diagnostic;smart;memtest;disk;cpu;stress;
