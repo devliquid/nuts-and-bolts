@@ -37,7 +37,7 @@ jobs:
           # ---- universal tarball (any distro; uses install.sh)
           T="nutsandbolts-$VER"
           mkdir -p "stage/$T"
-          cp -r linux/nutsandbolts linux/nutsandbolts.sh linux/install.sh linux/nutsandbolts.desktop README.md "stage/$T/"
+          cp -r linux/nutsandbolts linux/nutsandbolts.sh linux/install.sh linux/nutsandbolts.desktop README.md LICENSE "stage/$T/"
           chmod 755 "stage/$T/nutsandbolts.sh" "stage/$T/install.sh"
           tar -C stage -czf "dist/$T-linux.tar.gz" --owner=0 --group=0 "$T"
 
@@ -49,6 +49,7 @@ jobs:
           ln -s /opt/nutsandbolts/nutsandbolts.sh $P/usr/bin/nutsandbolts
           sed -e 's#^Exec=.*#Exec=/usr/bin/nutsandbolts#' -e 's#^Icon=.*#Icon=nutsandbolts#' linux/nutsandbolts.desktop > $P/usr/share/applications/nutsandbolts.desktop
           cp linux/nutsandbolts/icon.png $P/usr/share/icons/hicolor/128x128/apps/nutsandbolts.png
+          mkdir -p $P/usr/share/doc/nutsandbolts && cp LICENSE $P/usr/share/doc/nutsandbolts/copyright
           find $P/opt -type d -exec chmod 755 {} +
           find $P/opt -type f ! -name '*.sh' -exec chmod 644 {} +
           SIZE=$(du -sk $P --exclude=DEBIAN | cut -f1)

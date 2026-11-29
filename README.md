@@ -74,3 +74,7 @@ sudo ./nutsandbolts.sh --selftest ./reports
 ## CI
 
 Every push runs [`.github/workflows/ci.yml`](.github/workflows/ci.yml). It runs the full non-destructive Linux self-test as root on Ubuntu, runs a GUI smoke test as root and as a normal user (with a screenshot of every page), and builds the Windows exe. Publishing a release triggers [`.github/workflows/release.yml`](.github/workflows/release.yml), which builds the `.deb` and tarball, test-installs both, and attaches them to the release.
+
+## License
+
+[MIT](LICENSE) © 2026 devliquid. Nuts & Bolts is provided as-is, without warranty; back up important data before using the wipe or write-mode tools.
