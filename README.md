@@ -43,11 +43,19 @@ Build (no SDK needed, uses the C# compiler that ships with Windows):
 .\windows\build.ps1
 ```
 
-This produces `NutsAndBolts.exe` in the repository root. It asks for administrator rights when it starts, because raw hardware access requires them. CI also builds the exe; download it from the **NutsAndBolts-windows** artifact of any workflow run.
+This produces `NutsAndBolts.exe` in the repository root. It asks for administrator rights when it starts, because raw hardware access requires them. Ready-built exes are on the [Releases page](https://github.com/devliquid/nuts-and-bolts/releases/latest).
 
 ## Linux
 
-Requirements: Python 3.8+, Tkinter, and ideally `smartmontools nvme-cli hdparm dmidecode`.
+**Easiest:** grab a package from the [latest release](https://github.com/devliquid/nuts-and-bolts/releases/latest):
+
+```sh
+sudo apt install ./nutsandbolts_*_all.deb                 # Debian / Ubuntu / Mint
+tar xzf nutsandbolts-*-linux.tar.gz && cd nutsandbolts-*   # any other distro
+sudo ./install.sh
+```
+
+**From source:** requires Python 3.8+, Tkinter, and ideally `smartmontools nvme-cli hdparm dmidecode`.
 
 ```sh
 # Debian/Ubuntu
@@ -65,4 +73,4 @@ sudo ./nutsandbolts.sh --selftest ./reports
 
 ## CI
 
-Every push runs [`.github/workflows/ci.yml`](.github/workflows/ci.yml). It runs the full non-destructive Linux self-test as root on Ubuntu, runs a GUI smoke test as root and as a normal user (with a screenshot of every page), and builds the Windows exe.
+Every push runs [`.github/workflows/ci.yml`](.github/workflows/ci.yml). It runs the full non-destructive Linux self-test as root on Ubuntu, runs a GUI smoke test as root and as a normal user (with a screenshot of every page), and builds the Windows exe. Publishing a release triggers [`.github/workflows/release.yml`](.github/workflows/release.yml), which builds the `.deb` and tarball, test-installs both, and attaches them to the release.
