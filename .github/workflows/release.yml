@@ -185,6 +185,9 @@ jobs:
           sed -i "s/@PYNAME@/$PYNAME/" AppDir/AppRun
           chmod 755 AppDir/AppRun
 
+          # Everyone (including root via pkexec) must be able to read the bundle
+          chmod -R a+rX AppDir
+
           # Prove the bundle is complete before packing
           AppDir/usr/bin/$PYNAME -c "import tkinter, nutsandbolts; print('Bundled Python OK - Tk', tkinter.TkVersion, '- Nuts & Bolts', nutsandbolts.__version__)"
 
