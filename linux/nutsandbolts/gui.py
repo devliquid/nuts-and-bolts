@@ -1089,10 +1089,12 @@ class PlatterPage(Page):
         self.mode = tk.StringVar(value=tools.SCAN)
         self.radios = {}
         for m, title, desc in self.MODES:
-            rb = ttk.Radiobutton(b, text=title, variable=self.mode, value=m)
-            rb.pack(anchor="w", pady=(8, 0))
+            rb = ttk.Radiobutton(b, text=title, variable=self.mode, value=m, command=self.show_desc)
+            rb.pack(anchor="w", pady=(6, 0))
             self.radios[m] = rb
-            tk.Label(b, text=desc, bg=C["panel"], fg=C["dim"], font=F["small"], wraplength=440, justify="left").pack(anchor="w", padx=(22, 0))
+        self.desc = tk.Label(b, bg=C["panel2"], fg=C["text"], font=F["small"], wraplength=450, justify="left", anchor="nw", padx=8, pady=6)
+        self.desc.pack(anchor="w", fill="x", pady=(8, 0))
+        self.show_desc()
         self.mode_msg = tk.Label(b, bg=C["panel"], fg=C["warn"], font=F["small"], wraplength=460, justify="left")
         self.mode_msg.pack(anchor="w", pady=(8, 0))
         opt = tk.Frame(b, bg=C["panel"])
@@ -1128,12 +1130,16 @@ class PlatterPage(Page):
         legend = tk.Frame(rc.body, bg=C["panel"])
         legend.pack(side="bottom", fill="x", pady=(6, 0))
         for i, nm in enumerate(tools.STATE_NAMES):
-            tk.Frame(legend, bg=MAP_COLORS[i], width=10, height=10).pack(side="left", padx=(0 if i == 0 else 10, 4))
+            tk.Frame(legend, bg=MAP_COLORS[i], width=10, height=10).pack(side="left", padx=(0 if i == 0 else 7, 3))
             tk.Label(legend, text=nm, bg=C["panel"], fg=C["dim"], font=F["small"]).pack(side="left")
         self.map = SectorMap(rc.body)
         self.map.pack(fill="both", expand=True, pady=4)
         self.st = self.map.state
         self.after(400, self.stats)
+
+    def show_desc(self):
+        m = self.mode.get()
+        self.desc.configure(text=next(d for k, _, d in self.MODES if k == m))
 
     def _opt(self, master, label, lo, hi, val):
         tk.Label(master, text=label, bg=C["panel"], fg=C["dim"], font=F["small"]).pack(side="left", padx=(0, 4))
@@ -1174,6 +1180,7 @@ class PlatterPage(Page):
         self.zero_cb.state(["!disabled"] if why is None else ["disabled"])
         if why and self.mode.get() != tools.SCAN:
             self.mode.set(tools.SCAN)
+            self.show_desc()
         self.mode_msg.configure(text="" if why is None else why + ("\nTo use the repair modes, please pick a non-system mechanical hard drive." if is_root() else ""))
         self.start_b.enable(is_root() and not Jobs.busy())
 
