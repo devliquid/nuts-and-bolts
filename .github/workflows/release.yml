@@ -1,0 +1,115 @@
+name: Release packages
+
+# Builds the Linux packages (.deb + tarball), test-installs the .deb, and attaches
+# both to the GitHub release. Runs automatically when a release is published, or
+# manually for an existing tag.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to build and attach packages to (e.g. v1.0.0)
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  linux-packages:
+    name: Linux packages
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.release.tag_name || inputs.tag }}
+
+      - name: Build tarball and .deb
+        run: |
+          set -eu
+          VER="${TAG#v}"
+          mkdir -p dist
+          find linux -name __pycache__ -prune -exec rm -rf {} +
+
+          # ---- universal tarball (any distro; uses install.sh)
+          T="nutsandbolts-$VER"
+          mkdir -p "stage/$T"
+          cp -r linux/nutsandbolts linux/nutsandbolts.sh linux/install.sh linux/nutsandbolts.desktop README.md "stage/$T/"
+          chmod 755 "stage/$T/nutsandbolts.sh" "stage/$T/install.sh"
+          tar -C stage -czf "dist/$T-linux.tar.gz" --owner=0 --group=0 "$T"
+
+          # ---- Debian/Ubuntu package
+          P=pkg
+          mkdir -p $P/DEBIAN $P/opt/nutsandbolts $P/usr/bin $P/usr/share/applications $P/usr/share/icons/hicolor/128x128/apps
+          cp -r linux/nutsandbolts $P/opt/nutsandbolts/
+          install -m 755 linux/nutsandbolts.sh $P/opt/nutsandbolts/nutsandbolts.sh
+          ln -s /opt/nutsandbolts/nutsandbolts.sh $P/usr/bin/nutsandbolts
+          sed -e 's#^Exec=.*#Exec=/usr/bin/nutsandbolts#' -e 's#^Icon=.*#Icon=nutsandbolts#' linux/nutsandbolts.desktop > $P/usr/share/applications/nutsandbolts.desktop
+          cp linux/nutsandbolts/icon.png $P/usr/share/icons/hicolor/128x128/apps/nutsandbolts.png
+          find $P/opt -type d -exec chmod 755 {} +
+          find $P/opt -type f ! -name '*.sh' -exec chmod 644 {} +
+          SIZE=$(du -sk $P --exclude=DEBIAN | cut -f1)
+          cat > $P/DEBIAN/control <<EOF
+          Package: nutsandbolts
+          Version: $VER
+          Section: admin
+          Priority: optional
+          Architecture: all
+          Installed-Size: $SIZE
+          Depends: python3 (>= 3.8), python3-tk, util-linux
+          Recommends: smartmontools, nvme-cli, hdparm, dmidecode, pkexec | policykit-1, x11-xserver-utils
+          Suggests: memtest86+
+          Maintainer: devliquid <78886688+devliquid@users.noreply.github.com>
+          Homepage: https://github.com/devliquid/nuts-and-bolts
+          Description: PC technician's workbench: test and repair CPU, memory and drives
+           Nuts & Bolts runs CPU torture tests, RAM pattern tests (March C-, walking
+           bits, bit fade...), SMART/NVMe health checks and raw-sector drive tests,
+           explains every test in plain language, offers hardware-safe repairs,
+           low-level format (zero-fill / firmware erase) and sector-level surface
+           maintenance for mechanical drives, and saves PDF or text reports.
+          EOF
+          sed -i 's/^          //' $P/DEBIAN/control
+          cat > $P/DEBIAN/postinst <<'EOF'
+          #!/bin/sh
+          set -e
+          command -v update-desktop-database >/dev/null 2>&1 && update-desktop-database -q /usr/share/applications || true
+          command -v gtk-update-icon-cache >/dev/null 2>&1 && gtk-update-icon-cache -q -t /usr/share/icons/hicolor || true
+          exit 0
+          EOF
+          cat > $P/DEBIAN/prerm <<'EOF'
+          #!/bin/sh
+          set -e
+          find /opt/nutsandbolts -name __pycache__ -prune -exec rm -rf {} + 2>/dev/null || true
+          exit 0
+          EOF
+          sed -i 's/^          //' $P/DEBIAN/postinst $P/DEBIAN/prerm
+          chmod 755 $P/DEBIAN/postinst $P/DEBIAN/prerm
+          dpkg-deb --build --root-owner-group $P "dist/nutsandbolts_${VER}_all.deb"
+          dpkg-deb --info "dist/nutsandbolts_${VER}_all.deb"
+          (cd dist && sha256sum * > SHA256SUMS-linux.txt && cat SHA256SUMS-linux.txt)
+
+      - name: Test-install the .deb and launch it
+        run: |
+          set -eu
+          sudo apt-get update
+          sudo apt-get install -y ./dist/*.deb xvfb
+          test -x /usr/bin/nutsandbolts
+          test -f /usr/share/applications/nutsandbolts.desktop
+          sudo xvfb-run -a -s "-screen 0 1400x900x24" nutsandbolts --gui-smoke /tmp/smoke
+          sudo apt-get remove -y nutsandbolts
+          test ! -e /opt/nutsandbolts/nutsandbolts.sh
+
+      - name: Test the tarball installer
+        run: |
+          set -eu
+          mkdir t && tar -C t -xzf dist/*-linux.tar.gz
+          cd t/nutsandbolts-*
+          sudo ./install.sh
+          sudo xvfb-run -a -s "-screen 0 1400x900x24" nutsandbolts --gui-smoke /tmp/smoke2
+          sudo ./install.sh --uninstall
+
+      - name: Attach to release
+        run: gh release upload "$TAG" dist/* --clobber
