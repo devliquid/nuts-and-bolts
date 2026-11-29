@@ -114,3 +114,106 @@ jobs:
 
       - name: Attach to release
         run: gh release upload "$TAG" dist/* --clobber
+
+  appimage:
+    name: Linux AppImage
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.release.tag_name || inputs.tag }}
+
+      - name: Build self-contained AppImage (bundled Python + Tk)
+        run: |
+          set -eu
+          VER="${TAG#v}"
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq desktop-file-utils xvfb file >/dev/null
+          mkdir -p dist work
+          cd work
+
+          # Relocatable Python (manylinux2014 => runs on glibc 2.17+, i.e. virtually every distro since 2014)
+          PYAI=$(gh release view python3.12 -R niess/python-appimage --json assets --jq '.assets[].name' \
+                 | grep 'manylinux2014_x86_64\.AppImage$' | sort -V | tail -1)
+          echo "Using $PYAI"
+          gh release download python3.12 -R niess/python-appimage -p "$PYAI"
+          chmod +x "$PYAI"
+          ./"$PYAI" --appimage-extract >/dev/null
+          mv squashfs-root AppDir
+          PYNAME=$(cd AppDir/usr/bin && ls | grep -E '^python3\.[0-9]+$' | head -1)
+          echo "Bundled interpreter wrapper: usr/bin/$PYNAME"
+
+          # Install Nuts & Bolts into the bundled interpreter's site-packages
+          SITE=$(find AppDir/opt -type d -name site-packages | head -1)
+          cp -r ../linux/nutsandbolts "$SITE/"
+          find "$SITE/nutsandbolts" -name __pycache__ -prune -exec rm -rf {} +
+          [ -f ../LICENSE ] && mkdir -p AppDir/usr/share/doc/nutsandbolts && cp ../LICENSE AppDir/usr/share/doc/nutsandbolts/
+
+          # Replace the Python AppImage's identity with ours
+          rm -f AppDir/AppRun AppDir/*.desktop AppDir/*.png AppDir/.DirIcon AppDir/usr/share/metainfo/*.xml
+          cp ../linux/nutsandbolts/icon.png AppDir/nutsandbolts.png
+          cp AppDir/nutsandbolts.png AppDir/.DirIcon
+          printf '%s\n' '[Desktop Entry]' 'Type=Application' 'Name=Nuts & Bolts' 'GenericName=Hardware Diagnostics' \
+            'Comment=Test and repair CPU, memory and drives' 'Exec=nutsandbolts' 'Icon=nutsandbolts' 'Terminal=false' \
+            'Categories=System;Utility;Monitor;' 'Keywords=hardware;diagnostic;smart;memtest;disk;cpu;stress;' > AppDir/nutsandbolts.desktop
+          desktop-file-validate AppDir/nutsandbolts.desktop
+
+          cat > AppDir/AppRun <<'EOF'
+          #!/bin/sh
+          # Nuts & Bolts AppImage entry point. Hardware access needs root: unless already root,
+          # re-launch this AppImage through pkexec (extract-and-run mode, since root cannot see
+          # the user's FUSE mount). If root is declined, start anyway with limited features.
+          HERE="$(dirname "$(readlink -f "$0")")"
+          PY="$HERE/usr/bin/@PYNAME@"
+          case "${1:-}" in
+              --selftest|--gui-smoke|--help|-h) exec "$PY" -m nutsandbolts "$@" ;;
+          esac
+          if [ "$(id -u)" -ne 0 ] && [ -z "${NUTSBOLTS_NO_ELEVATE:-}" ] && [ -n "${APPIMAGE:-}" ] && command -v pkexec >/dev/null 2>&1; then
+              command -v xhost >/dev/null 2>&1 && xhost +SI:localuser:root >/dev/null 2>&1
+              pkexec env DISPLAY="${DISPLAY:-}" XAUTHORITY="${XAUTHORITY:-$HOME/.Xauthority}" \
+                  WAYLAND_DISPLAY="${WAYLAND_DISPLAY:-}" XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-}" \
+                  APPIMAGE_EXTRACT_AND_RUN=1 NUTSBOLTS_NO_ELEVATE=1 "$APPIMAGE" "$@"
+              rc=$?
+              if [ "$rc" -ne 126 ] && [ "$rc" -ne 127 ]; then exit "$rc"; fi
+              echo "Root access was declined - starting Nuts & Bolts with limited features." >&2
+          fi
+          exec "$PY" -m nutsandbolts "$@"
+          EOF
+          sed -i "s/@PYNAME@/$PYNAME/" AppDir/AppRun
+          chmod 755 AppDir/AppRun
+
+          # Prove the bundle is complete before packing
+          AppDir/usr/bin/$PYNAME -c "import tkinter, nutsandbolts; print('Bundled Python OK - Tk', tkinter.TkVersion, '- Nuts & Bolts', nutsandbolts.__version__)"
+
+          wget -q https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
+          chmod +x appimagetool-x86_64.AppImage
+          ARCH=x86_64 ./appimagetool-x86_64.AppImage --appimage-extract-and-run --no-appstream AppDir "../dist/NutsAndBolts-$VER-x86_64.AppImage"
+          cd ../dist
+          chmod +x ./*.AppImage
+          file ./*.AppImage
+          ls -l
+          sha256sum ./*.AppImage | sed 's# \./# #' > SHA256SUMS-appimage.txt
+          cat SHA256SUMS-appimage.txt
+
+      - name: Test the AppImage (root, GUI + self-test)
+        run: |
+          set -eu
+          AI=$(ls "$PWD"/dist/*.AppImage)
+          sudo APPIMAGE_EXTRACT_AND_RUN=1 xvfb-run -a -s "-screen 0 1400x900x24" "$AI" --gui-smoke /tmp/ai-smoke
+          sudo APPIMAGE_EXTRACT_AND_RUN=1 "$AI" --selftest /tmp/ai-selftest --quick | tail -25
+
+      - name: Test the AppImage on a bare Debian system with no Python installed
+        run: |
+          set -eu
+          NAME=$(basename dist/*.AppImage)
+          docker run --rm -v "$PWD/dist:/dist:ro" debian:stable-slim sh -c "
+            apt-get update -qq && apt-get install -y -qq xvfb xauth >/dev/null &&
+            if command -v python3; then echo 'python3 unexpectedly present'; exit 1; fi &&
+            echo 'No system Python - running AppImage...' &&
+            APPIMAGE_EXTRACT_AND_RUN=1 xvfb-run -a -s '-screen 0 1400x900x24' /dist/$NAME --gui-smoke /tmp/s"
+
+      - name: Attach to release
+        run: gh release upload "$TAG" dist/*.AppImage dist/SHA256SUMS-appimage.txt --clobber

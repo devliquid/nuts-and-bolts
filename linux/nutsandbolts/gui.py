@@ -1448,7 +1448,11 @@ class App:
         here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         env = ["env", "DISPLAY=" + os.environ.get("DISPLAY", ""), "XAUTHORITY=" + os.environ.get("XAUTHORITY", os.path.expanduser("~/.Xauthority")),
                "PYTHONPATH=" + here]
-        if which("pkexec"):
+        appimage = os.environ.get("APPIMAGE")
+        if which("pkexec") and appimage:
+            # root can't see the user's FUSE mount, so relaunch the AppImage in extract-and-run mode
+            cmd = ["pkexec"] + env + ["APPIMAGE_EXTRACT_AND_RUN=1", "NUTSBOLTS_NO_ELEVATE=1", appimage]
+        elif which("pkexec"):
             cmd = ["pkexec"] + env + [sys.executable, "-m", "nutsandbolts"]
         else:
             messagebox.showinfo("Nuts & Bolts", "pkexec is not available. Start Nuts & Bolts from a terminal with:\n\nsudo -E python3 -m nutsandbolts", parent=self.root)
