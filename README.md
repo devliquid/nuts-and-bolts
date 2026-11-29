@@ -50,6 +50,7 @@ This produces `NutsAndBolts.exe` in the repository root. It asks for administrat
 **Easiest:** grab a package from the [latest release](https://github.com/devliquid/nuts-and-bolts/releases/latest):
 
 ```sh
+chmod +x NutsAndBolts-*-x86_64.AppImage && ./NutsAndBolts-*-x86_64.AppImage   # any distro, self-contained
 sudo apt install ./nutsandbolts_*_all.deb                 # Debian / Ubuntu / Mint
 tar xzf nutsandbolts-*-linux.tar.gz && cd nutsandbolts-*   # any other distro
 sudo ./install.sh
@@ -73,7 +74,7 @@ sudo ./nutsandbolts.sh --selftest ./reports
 
 ## CI
 
-Every push runs [`.github/workflows/ci.yml`](.github/workflows/ci.yml). It runs the full non-destructive Linux self-test as root on Ubuntu, runs a GUI smoke test as root and as a normal user (with a screenshot of every page), and builds the Windows exe. Publishing a release triggers [`.github/workflows/release.yml`](.github/workflows/release.yml), which builds the `.deb` and tarball, test-installs both, and attaches them to the release.
+Every push runs [`.github/workflows/ci.yml`](.github/workflows/ci.yml). It runs the full non-destructive Linux self-test as root on Ubuntu, runs a GUI smoke test as root and as a normal user (with a screenshot of every page), and builds the Windows exe. Publishing a release triggers [`.github/workflows/release.yml`](.github/workflows/release.yml), which builds the `.deb`, the tarball and a self-contained AppImage (bundled Python 3.12 + Tk), tests all three (the AppImage also on a Debian system with no Python), and attaches them to the release.
 
 ## License
 
