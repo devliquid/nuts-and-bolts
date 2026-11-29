@@ -1171,7 +1171,7 @@ class PlatterPage(Page):
             for rb in self.radios.values():
                 rb.state(["disabled"])
             self.start_b.enable(False)
-            self.mode_msg.configure(text="No supported drive found. Platter Doctor is built for mechanical hard drives - connect one, or tick 'Show non-mechanical drives' for a read-only scan."
+            self.mode_msg.configure(text="No mechanical hard drive found. Tick 'Show non-mechanical drives' for a read-only scan."
                                     if not self.list.tree.get_children() else "Pick a drive to examine.")
             return
         why = self.write_block(d)
