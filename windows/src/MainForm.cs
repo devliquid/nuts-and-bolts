@@ -44,7 +44,7 @@ namespace NutsAndBolts
             // nav
             var nav = new Panel { Dock = DockStyle.Left, Width = Theme.S(236), BackColor = Theme.Panel };
             var navFoot = new Label { UseMnemonic = false, Dock = DockStyle.Bottom, Height = Theme.S(54), ForeColor = Theme.Dim, Font = Theme.Small, Padding = new Padding(Theme.S(16), 0, 0, 0),
-                Text = "Nuts & Bolts v1.0.1\nTests are non-destructive unless\nyou explicitly arm a write tool." };
+                Text = "Nuts & Bolts v1.0.2\nTests are non-destructive unless\nyou explicitly arm a write tool." };
             var wb = new WorkbenchPage();
             pages.Add(wb);
             pages.Add(new BenchPage("CPU", "STATION 02  //  CPU BENCH", "Processor Bench", "Correctness torture tests, throttling and per-core checks. Every test is self-verifying against known mathematical answers.", TestCatalog.Cpu));
